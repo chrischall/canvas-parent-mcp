@@ -1,10 +1,11 @@
 import { constants as fsConstants } from 'fs';
 import { lstat, open, rm, stat } from 'fs/promises';
-import { createSessionCache, reportCacheWriteFailure } from './session-cache.js';
+import { createSessionCache, onCacheWriteFailure } from './session-cache.js';
 import { dirname, isAbsolute, join, resolve } from 'path';
 import { homedir } from 'os';
 import {
-  assertPathWithinRoots, createOAuth2Refresher, detectEdgeBlock, EdgeBlockedError, expandPath, parseLinkHeader, readEnvVar,
+  assertNotEdgeBlocked, assertPathWithinRoots, createOAuth2Refresher, EdgeBlockedError, expandPath, parseContentDispositionFilename,
+  parseLinkHeader, readEnvVar,
 } from '@chrischall/mcp-utils';
 import { CookieSessionManager } from '@chrischall/mcp-utils/session';
 import { BLOB_MAX_OBJECT_BYTES } from '@chrischall/mcp-utils/export';
@@ -117,7 +118,7 @@ export class CanvasClient {
       isExpired: (res) => res.status === 401 && this.canReauth(),
       persistence:
         createSessionCache(account, { browserBacked: this.refreshSession !== null }) ?? undefined,
-      onPersistError: reportCacheWriteFailure,
+      onPersistError: onCacheWriteFailure,
     });
   }
 
@@ -461,16 +462,7 @@ export class CanvasClient {
  * upstream-controlled and only ever used as a display/key name, never a path).
  */
 function dispositionFileName(header: string | null): string | undefined {
-  if (!header) return undefined;
-  let name: string | undefined;
-  const star = /filename\*\s*=\s*[^']*'[^']*'([^;]+)/i.exec(header);
-  if (star) {
-    try { name = decodeURIComponent(star[1].trim()); } catch { name = star[1].trim(); }
-  } else {
-    const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(header);
-    name = (plain?.[1] ?? plain?.[2])?.trim();
-  }
-  const base = name?.split(/[\\/]/).pop();
+  const base = parseContentDispositionFilename(header)?.trim().split(/[\\/]/).pop();
   return base ? base : undefined;
 }
 
@@ -498,8 +490,7 @@ async function throwIfEdgeBlocked(res: Response, method: string, path: string): 
   if (!/json/i.test(res.headers.get('content-type') ?? '')) {
     try { body = await res.clone().text(); } catch { /* unreadable: judge on headers alone */ }
   }
-  const hit = detectEdgeBlock({ status: res.status, body, headers: res.headers });
-  if (hit) throw new EdgeBlockedError(res.status, hit.vendor, { service: 'Canvas', method, path: redactPath(path) });
+  assertNotEdgeBlocked({ status: res.status, body, headers: res.headers }, { service: 'Canvas', method, path: redactPath(path) });
 }
 
 /** A request target without its query string (a pagination URL can carry ids/cursors, a file URL its verifier). */

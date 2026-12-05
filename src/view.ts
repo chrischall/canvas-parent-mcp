@@ -1,12 +1,4 @@
-import {
-  UNTRUSTED_CONTENT_RULE,
-  minifiedResult,
-  resolveView,
-  stripMediaUrls,
-  untrustedEnvelope,
-  viewParam,
-  type View,
-} from '@chrischall/mcp-utils';
+import { createViewKit, stripMediaUrls } from '@chrischall/mcp-utils';
 import { attr, decodeEntities, htmlToMarkdown, type HtmlReadOptions, type RichElement } from '@chrischall/mcp-utils/rich';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 
@@ -52,9 +44,11 @@ export interface ViewOptions {
   html?: boolean;
 }
 
+const kit = createViewKit(CV_VIEWS, { note: NOTE, label: 'canvas-parent-mcp' });
+
 /** The `view` parameter the read tools take. */
-export const viewArg = (opts: ViewOptions = {}): ReturnType<typeof viewParam> =>
-  viewParam(CV_VIEWS, { note: opts.html === true ? NOTE + HTML_NOTE : NOTE });
+export const viewArg = (opts: ViewOptions = {}): ReturnType<typeof kit.viewArg> =>
+  kit.viewArg(opts.html === true ? NOTE + HTML_NOTE : NOTE);
 
 /**
  * The keys Canvas stores rich-content-editor HTML under, at any depth: an
@@ -194,27 +188,8 @@ const DROP = ['avatar_url', 'avatar_image_url'] as const;
  * `canvas_download_file` are left out for the opposite reason: their PRODUCT is
  * the URL.
  */
-export function viewResponse(
-  view: string | undefined,
-  data: unknown,
-  opts: ViewOptions = {},
-): ReturnType<typeof minifiedResult> {
-  const rung: View = resolveView(view, CV_VIEWS);
-  if (rung !== 'compact') return minifiedResult(data);
-  const read = opts.html === true ? markdownBodies(data) : data;
-  return minifiedResult(stripMediaUrls(read, { keep: KEEP, drop: DROP }));
-}
-
-/**
- * Answer a `view: "brief"` read whose lines carry third-party text (a
- * teacher-written assignment title): the lines as the untrusted-data
- * envelope's `data` array — `{ untrusted_content: true, note, data: string[] }`,
- * minified, markers first — so the marker precedes the text wherever the
- * result is read. A host composing a group answer (mcp-host's intent tools)
- * unwraps the envelope and takes `data` as the lines. An empty list is the
- * caller's to turn into the `-- none` note.
- */
-export function untrustedBriefResponse(lines: string[], whoWrote: string): CallToolResult {
-  const payload = untrustedEnvelope(lines, { note: `${whoWrote} ${UNTRUSTED_CONTENT_RULE}` });
-  return { content: [{ type: 'text', text: JSON.stringify(payload) }] };
+export function viewResponse(view: string | undefined, data: unknown, opts: ViewOptions = {}): CallToolResult {
+  return kit.viewResponse(view, data, (d) =>
+    stripMediaUrls(opts.html === true ? markdownBodies(d) : d, { keep: KEEP, drop: DROP }),
+  );
 }

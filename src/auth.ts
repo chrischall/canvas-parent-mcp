@@ -60,7 +60,7 @@
 
 import { createSessionLifter, type SessionLifter } from '@fetchproxy/bootstrap';
 import { classifyBridgeError, FetchproxyBridgeDownError } from '@fetchproxy/server';
-import { readEnvVar } from '@chrischall/mcp-utils';
+import { messageOf, readEnvVar } from '@chrischall/mcp-utils';
 import { loadAccount, type Account, type SessionAccount } from './config.js';
 import pkg from '../package.json' with { type: 'json' };
 
@@ -276,7 +276,7 @@ async function liftBrowserCookie(declaredDomain: string, baseHost: string): Prom
         `Canvas auth: ContextMint Bridge is down (extension service worker unreachable after retry). ${downErr.hint}`,
       );
     }
-    const msg = e instanceof Error ? e.message : String(e);
+    const msg = messageOf(e);
     throw new Error(
       `Canvas auth: no CANVAS_TOKEN, CANVAS_CLIENT_*/CANVAS_REFRESH_TOKEN, or CANVAS_USERNAME/CANVAS_PASSWORD set, ` +
         `and fetchproxy lift failed: ${msg}`,

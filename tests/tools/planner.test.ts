@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { McpServer } from '@modelcontextprotocol/server';
-import { createTestHarness } from '@chrischall/mcp-utils/test';
+import { createTestHarness, restoreEnvAfterEach } from '@chrischall/mcp-utils/test';
 import { CanvasClient } from '../../src/client.js';
-import { registerPlannerTools, briefLine } from '../../src/tools/planner.js';
+import { registerPlannerTools, plannerLine as briefLine } from '../../src/tools/planner.js';
 import { loadObserveeDirectory, type ObserveeDirectory } from '../../src/tools/observees.js';
 
 type Handler = (args: Record<string, unknown>) => Promise<{ content: Array<{ type: string; text: string }> }>;
@@ -164,6 +164,11 @@ describe('observeeId as a label enum', () => {
 });
 
 describe('view: brief', () => {
+  // The date slot is the item's CALENDAR DAY in the user's zone (the fleet
+  // brief contract, mcp-utils briefDate), so pin the zone the suite reads it in.
+  restoreEnvAfterEach(['MCP_USER_TZ']);
+  beforeEach(() => { process.env.MCP_USER_TZ = 'America/New_York'; });
+
   const ITEMS = [
     { plannable_type: 'assignment', plannable: { title: 'Essay', due_at: '2026-11-05T23:59:00Z' },
       submissions: { submitted: true, missing: false } },
@@ -185,15 +190,17 @@ describe('view: brief', () => {
     return parsed.data;
   }
 
-  it('returns one line per item, title — <ISO date|no date> — <status>, in the untrusted envelope', async () => {
+  it('returns one line per item, title — <YYYY-MM-DD|no date> — <status>, in the untrusted envelope', async () => {
     const { handlers } = setup(ITEMS);
     const result = await handlers.get('canvas_list_planner_items')!({ view: 'brief' });
     expect(result.content).toHaveLength(1);
     expect(briefLines(result.content[0].text)).toEqual([
-      'Essay — 2026-11-05T23:59:00Z — submitted',
-      'Quiz 3 — 2026-11-06T15:00:00Z — not submitted',
-      'Lab report — 2026-11-01T23:59:00Z — missing',
-      'Bring cones — 2026-11-07T00:00:00Z — planner note',
+      'Essay — 2026-11-05 — submitted',
+      'Quiz 3 — 2026-11-06 — not submitted',
+      'Lab report — 2026-11-01 — missing',
+      // 00:00Z on the 7th is the evening of the 6th in New York: the user's
+      // day, not UTC's (the old copy printed the raw instant).
+      'Bring cones — 2026-11-06 — planner note',
       'Reading — no date — wiki page',
     ]);
   });
@@ -222,7 +229,7 @@ describe('view: brief', () => {
     const line = briefLine({ plannable: { title: 'x'.repeat(200), due_at: '2026-11-05T23:59:00Z' },
       submissions: { submitted: false, missing: true } });
     expect(line.length).toBeLessThanOrEqual(120);
-    expect(line).toMatch(/^x+… — 2026-11-05T23:59:00Z — missing$/);
+    expect(line).toMatch(/^x+… — 2026-11-05 — missing$/);
   });
 
   it('cuts the WHOLE line to 120, title first, even when the tail alone overflows', () => {

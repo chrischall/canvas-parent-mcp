@@ -148,20 +148,21 @@ opposite reason — their product is the URL. `tests/tools/view-wiring.test.ts`
 pins both sets, and fails if a new tool is added without making the call.
 
 The planner is the one exception with a DIFFERENT view: `full | brief`, `full`
-by default and verbatim. `brief` is one line per item (`title — <ISO date|no
-date> — <status>`, ≤ 120 chars, cut whole, title first) for mcp-host's
-context-group intent tools, following the fleet brief contract: the lines ride
-in the untrusted-data envelope's `data` array (`untrustedBriefResponse` in
-`src/view.ts`), an empty list is exactly `["-- none"]`, and a title starting
-with `-- ` or `\` is escaped with one leading `\`. It is not the avatar rung,
-and the wiring test lists it separately.
+by default and verbatim. `brief` is one line per item for mcp-host's
+context-group intent tools, built by `plannerLine` (`planner.ts`) on mcp-utils'
+`briefLine` / `briefDate` / `briefResult`: `title — <YYYY-MM-DD in the user's
+zone | no date> — <status>`, ≤ 120 chars, in the untrusted-data envelope's
+`data` array, `["-- none"]` when empty, note-like titles escaped. The status is
+the only Canvas-specific part. It is not the avatar rung, and the wiring test
+lists it separately.
 
 ### Context-group hints (`_meta.mint`)
 
 Every tool's `registerTool` config carries `_meta: schoolMeta(intent, …)`
-(`_shared.ts`), the shape mcp-host's `mintHintSchema` reads; inert for any other
-host. `tests/tools/mint-hints.test.ts` holds the per-tool intent table, so a new
-tool fails until it declares one. `canvas_healthcheck` is registered by
+(`_shared.ts`, `mintMeta('school')` from `@chrischall/mcp-utils/mint`), the
+shape mcp-host's `mintHintSchema` reads; inert for any other host.
+`tests/tool-contract.test.ts` holds the per-tool intent table (checked with the
+mcp-utils `/test` kit), so a new tool fails until it declares one. `canvas_healthcheck` is registered by
 mcp-utils and carries none on purpose (a hint-less tool joins no group). The
 planner's `observeeId` enum is built once at start by `loadObserveeDirectory`
 (`observees.ts`, 5 s bound, null on any failure → no `enum` keyword, never an
@@ -201,9 +202,9 @@ npm test
 
 `npm test` runs the typecheck first, then vitest — vitest transpiles with esbuild and never invokes `tsc`, so a green suite is not a green typecheck on its own.
 
-`vitest.config.ts` enforces 100% lines/functions/branches/statements across `src/**` (excluding `src/index.ts`, `src/qr-login-cli.ts`, `src/session-login-cli.ts` — the stdio/CLI entry points). No real network calls — tests mock at the `CanvasClient` / `fetch` level. Adding a tool or a branch requires a test or CI fails.
+`vitest.config.ts` (`defineFleetConfig` with `coverage100`) enforces 100% lines/functions/branches/statements across `src/**` under `npm run test:coverage` (excluding the stdio/CLI entry points `src/index.ts` and `src/qr-login-cli.ts`). No real network calls — tests mock at the `CanvasClient` / `fetch` level. Adding a tool or a branch requires a test or CI fails.
 
-`tests/_setup.ts` forces the session cache off, pins its path into a temp dir, and fails the suite if anything reached the real `~/.canvas-parent-mcp`.
+`tests/_setup.ts` (`isolateStateDir` + `installHomeLeakGuard`) forces the session cache off, pins its path into a temp dir, and fails the suite if anything reached the real `~/.canvas-parent-mcp`. `npm run typecheck` uses `tsconfig.test.json`, so `tests/` is typechecked too. `tests/server-boot.test.ts` boots the built `dist/index.js` and `dist/bundle.js` (without `node_modules`).
 
 ## Plugin / marketplace
 
@@ -216,35 +217,13 @@ server.json                      # MCP registry manifest
 skills/canvas-parent/SKILL.md    # User-facing skill (when/how to invoke tools) — plugin-discovered via "./skills/"
 ```
 
-## Publishing constraints
+## Publishing and versioning
 
-The MCP Registry's [server.schema.json](https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json) caps `server.json`'s `description` at **100 characters**. Values over that fail `mcp-publisher publish` with HTTP 422 (`validation failed: expected length <= 100, location: body.description`). The other description fields (`manifest.json`, `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`) have no published length constraint and can stay longer.
-
-Sanity-check before committing a description change:
-
-```bash
-jq -r '.description | length' server.json
-```
-
-## Versioning
-
-Version appears in SEVEN places — all must match:
-
-1. `package.json` → `"version"`
-2. `package-lock.json` → `npm install --package-lock-only` after changing (or `npm version` does it)
-3. `src/index.ts` → `McpServer` constructor `version` field
-4. `manifest.json` → `"version"`
-5. `server.json` → `"version"` AND `packages[].version` (two entries)
-6. `.claude-plugin/plugin.json` → `"version"`
-7. `.claude-plugin/marketplace.json` → `metadata.version` AND `plugins[].version`
+The server.json description limit, the files that carry the version, and "don't hand-bump versions" are fleet rules: see `docs/fleet-conventions.md` in [`chrischall/workflows`](https://github.com/chrischall/workflows). The one repo-specific version file is `src/index.ts` (the `runMcp` `version`, marked `// x-release-please-version`); `tests/version-sync.test.ts` checks them all.
 
 ### Release flow
 
 Commits land on `main` via PR. release-please (`.github/workflows/release-please.yml`) opens or updates a `chore(main): release X.Y.Z` PR whenever Conventional-Commit messages (`feat:`, `fix:`, etc.) accumulate. Merging the release PR creates the tag and a GitHub Release; the `publish` job then packs `.mcpb` + `.skill`, publishes to npm with provenance, and pushes to the MCP Registry.
-
-### Important
-
-Do NOT manually bump versions or create tags unless the user explicitly asks. release-please owns versioning.
 
 <!-- pr-workflow:v3 -->
 ## Pull requests & release notes
@@ -265,5 +244,4 @@ write-verification, transport archetypes, testing traps) live in
 - **Session-scrape mode requires direct Canvas auth:** if the login page omits `authenticity_token` or redirects to an external IdP, `SessionLoginError` is thrown with a SSO/2FA hint. There is no fallback — use the fetchproxy fallback or OAuth mode instead.
 - **fetchproxy 401s renew, they don't dead-end:** the synthesized SessionAccount has empty username/password, so the client cannot re-mint via the form login — instead `refresh` re-reads the signed-in browser tab and the request replays once. `canReauth()` counts a lift as re-auth capability. Only a lift that itself fails (the user is signed out in the browser too) surfaces `TokenExpiredError('session', …, { browser: true })`, whose message asks the user to sign back into Canvas in the browser — never to check the `CANVAS_USERNAME`/`CANVAS_PASSWORD` they never set. Capturing the cookie once at startup — the pre-fix shape — is what made a 401 terminal and a restart the only cure.
 - **QR login flow:** `parseQrLoginUrl` only accepts `https://sso[.beta|.test].canvaslms.com/canvas/login?domain=...&code=...`. `mobile_verify.json` must return `authorized: true` plus mobile client credentials.
-- **Bundling:** `dist/bundle.js` is the MCPB / `manifest.json` entry point (single-file via esbuild, with `dotenv` external). `dist/index.js` is the npm/`bin` entry. `npm run build` produces both.
-- **vitest excludes:** `src/index.ts`, `src/qr-login-cli.ts`, and `src/session-login-cli.ts` are excluded from coverage. The last one is currently aspirational (no such file exists) — leave the exclude in until it does or until a coverage failure forces a cleanup.
+- **Bundling:** `dist/bundle.js` is the MCPB / `manifest.json` entry point (single-file via `mcp-utils-bundle` with its defaults, `dotenv` external). The `.mcpb` is packed from the mcp-publish allowlist (manifest.json, package.json, dist/bundle.js, LICENSE); there is no `.mcpbignore`. `dist/index.js` is the npm/`bin` entry. `npm run build` produces both.

@@ -1,10 +1,9 @@
 import {
-  createFileStatePersistence,
-  resolveStateFile,
+  createEnvSessionCache,
+  reportCacheWriteFailure,
   type PersistedCookieSession,
   type SyncStatePersistence,
 } from '@chrischall/mcp-utils/session';
-import { parseBoolEnv } from '@chrischall/mcp-utils';
 import type { Account } from './config.js';
 
 /** What the client keeps per session — the auth headers, plus an oauth expiry. */
@@ -13,18 +12,8 @@ export interface CanvasAuthRecord {
   accessTokenExpiresAt?: number;
 }
 
-/** Where the signed-in session is cached between runs. */
-export function sessionCachePath(env: NodeJS.ProcessEnv = process.env): string {
-  return resolveStateFile({
-    env,
-    envVar: 'CANVAS_SESSION_FILE',
-    subdir: '.canvas-parent-mcp',
-    fileName: 'session.json',
-  });
-}
-
 /** Guard the stored envelope: real headers, and a login time. */
-function isRecord(raw: unknown): raw is PersistedCookieSession<CanvasAuthRecord> {
+function isAuthRecord(raw: unknown): raw is PersistedCookieSession<CanvasAuthRecord> {
   if (raw === null || typeof raw !== 'object') return false;
   const r = raw as Partial<PersistedCookieSession<CanvasAuthRecord>>;
   if (typeof r.sessionAt !== 'number') return false;
@@ -94,15 +83,15 @@ export function createSessionCache(
   account: Account,
   opts: SessionCacheOptions = {},
 ): SyncStatePersistence<PersistedCookieSession<CanvasAuthRecord>> | null {
-  const env = opts.env ?? process.env;
-  if (!parseBoolEnv('CANVAS_SESSION_CACHE', { env, default: true })) return null;
-  const boundTo = bindingFor(account, opts.browserBacked === true);
-  if (boundTo === null) return null;
-
-  return createFileStatePersistence<PersistedCookieSession<CanvasAuthRecord>>({
-    filePath: sessionCachePath(env),
-    boundTo,
-    validate: (raw) => (isRecord(raw) ? raw : null),
+  // The file is CANVAS_SESSION_FILE when set, else
+  // $MCP_DATA_DIR|$HOME/.canvas-parent-mcp/session.json; CANVAS_SESSION_CACHE=false
+  // turns it off.
+  return createEnvSessionCache<PersistedCookieSession<CanvasAuthRecord>>({
+    envPrefix: 'CANVAS',
+    subdir: '.canvas-parent-mcp',
+    boundTo: bindingFor(account, opts.browserBacked === true),
+    validate: (raw) => (isAuthRecord(raw) ? raw : null),
+    ...(opts.env !== undefined ? { env: opts.env } : {}),
   });
 }
 
@@ -114,10 +103,6 @@ export function createSessionCache(
  *
  * stderr only; stdout is the JSON-RPC channel.
  */
-export function reportCacheWriteFailure(err: unknown): void {
-  const detail = err instanceof Error ? err.message : String(err);
-  console.error(
-    `[canvas-parent-mcp] could not cache the session (${detail}); continuing without the ` +
-      'cache — every restart will authenticate again until this is fixed.',
-  );
-}
+export const onCacheWriteFailure = reportCacheWriteFailure('canvas-parent-mcp', {
+  consequence: 'authenticate again',
+});

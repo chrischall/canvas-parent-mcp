@@ -19,7 +19,7 @@
 import { describe, it, expect } from 'vitest';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { versionSyncTest } from '@chrischall/mcp-utils/test';
+import { checkReleaseFiles, versionSyncTest } from '@chrischall/mcp-utils/test';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -30,5 +30,9 @@ describe('version sync', () => {
       pkgPath: join(ROOT, 'package.json'),
     });
     expect(mismatches, mismatches.join('\n')).toEqual([]);
+  });
+
+  it('every version-bearing manifest matches package.json and is registered in extra-files', () => {
+    expect(checkReleaseFiles({ root: ROOT, versionFiles: ['src/index.ts'] })).toEqual([]);
   });
 });

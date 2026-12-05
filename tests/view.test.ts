@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
+import { textOf } from '@chrischall/mcp-utils/test';
+import type { CallToolResult } from '@modelcontextprotocol/server';
 import { CV_VIEWS, viewArg, viewResponse } from '../src/view.js';
 
 /** The single text block every tool result carries. */
-const text = (r: { content: Array<{ type: string; text: string }> }) => r.content[0].text;
-const parsed = (r: { content: Array<{ type: string; text: string }> }) => JSON.parse(text(r));
+const text = (r: CallToolResult) => textOf(r);
+const parsed = (r: CallToolResult) => JSON.parse(text(r));
 
 describe('CV_VIEWS / viewArg', () => {
   it('offers compact and full, and not raw', () => {

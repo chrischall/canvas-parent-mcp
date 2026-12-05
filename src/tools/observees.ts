@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { asRecord, firstString, withTimeoutOr } from '@chrischall/mcp-utils';
 import type { CanvasClient } from '../client.js';
 import { viewArg, viewResponse } from '../view.js';
 import { schoolMeta } from './_shared.js';
@@ -47,12 +48,10 @@ function readObservees(data: unknown): ObserveeUser[] {
   if (!Array.isArray(data)) return [];
   const out: ObserveeUser[] = [];
   for (const row of data) {
-    if (!row || typeof row !== 'object') continue;
-    const r = row as Record<string, unknown>;
-    if (typeof r.id !== 'string' && typeof r.id !== 'number') continue;
+    const r = asRecord(row);
+    if (r === undefined || (typeof r.id !== 'string' && typeof r.id !== 'number')) continue;
     const id = String(r.id);
-    const name = [r.name, r.short_name].find((v): v is string => typeof v === 'string' && v.trim() !== '');
-    out.push({ id, label: name?.trim() ?? id });
+    out.push({ id, label: firstString(r.name, r.short_name)?.trim() ?? id });
   }
   return out;
 }
@@ -100,18 +99,8 @@ export async function loadObserveeDirectory(
   client: CanvasClient,
   timeoutMs: number = OBSERVEE_LIST_TIMEOUT_MS,
 ): Promise<ObserveeDirectory | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), timeoutMs);
-    timer.unref();
-  });
   const listing = client
     .requestPaginated('/api/v1/users/self/observees')
-    .then((data) => buildDirectory(readObservees(data)))
-    .catch(() => null);
-  try {
-    return await Promise.race([listing, deadline]);
-  } finally {
-    clearTimeout(timer);
-  }
+    .then((data) => buildDirectory(readObservees(data)));
+  return withTimeoutOr(listing, timeoutMs, null);
 }

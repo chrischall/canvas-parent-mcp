@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { textOf } from '@chrischall/mcp-utils/test';
 import { textContent, is404, toArray, buildPath, userSegment } from '../../src/tools/_shared.js';
 
 describe('_shared.textContent', () => {
@@ -8,13 +9,13 @@ describe('_shared.textContent', () => {
     });
   });
   it('wraps an array', () => {
-    expect(textContent([1, 2]).content[0].text).toBe('[1,2]');
+    expect(textOf(textContent([1, 2]))).toBe('[1,2]');
   });
   it('wraps null', () => {
-    expect(textContent(null).content[0].text).toBe('null');
+    expect(textOf(textContent(null))).toBe('null');
   });
   it('wraps a primitive string', () => {
-    expect(textContent('hi').content[0].text).toBe('"hi"');
+    expect(textOf(textContent('hi'))).toBe('"hi"');
   });
 });
 

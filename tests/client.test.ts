@@ -10,7 +10,7 @@ import {
   MAX_FETCH_FILE_BYTES,
 } from '../src/client.js';
 import { withCallSignal } from '@chrischall/mcp-utils';
-import type { Account } from '../src/config.js';
+import type { Account, SessionAccount } from '../src/config.js';
 import { EdgeBlockedError } from '@chrischall/mcp-utils';
 
 const tokenAccount: Account = {
@@ -321,7 +321,7 @@ describe('CanvasClient (session mode, browser lift from fetchproxy)', () => {
     const sessionLoginMock = vi.fn().mockResolvedValue({ cookie: 'canvas_session=form' });
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonRes({ id: 3 }));
     const c = new CanvasClient(
-      { ...fetchproxyAccount(), username: 'u', password: 'p' },
+      { ...(fetchproxyAccount() as SessionAccount), username: 'u', password: 'p' },
       { sessionLogin: sessionLoginMock },
     );
     expect(await c.request('/x')).toEqual({ id: 3 });
@@ -502,7 +502,7 @@ describe('CanvasClient.request (oauth mode)', () => {
     vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response(leakyBody, { status: 401, statusText: 'Unauthorized' }));
     const c = new CanvasClient(oauthAccount());
-    const err = await c.request('/x').catch((e) => e as Error);
+    const err = (await c.request('/x').catch((e: unknown) => e)) as Error;
     expect(err).toBeInstanceOf(TokenExpiredError);
     expect(err.message).not.toContain('sk-live-1234567890abcdef');
     expect(err.message).not.toContain(jwt);

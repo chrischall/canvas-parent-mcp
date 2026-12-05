@@ -3,46 +3,22 @@
 // `createSessionCache` resolves its path from MCP_DATA_DIR/HOME, so any test
 // building a session- or oauth-mode Account would read and write
 // ~/.canvas-parent-mcp/session.json — non-hermetic, order-dependent, and able to
-// leave a real file behind. That is not hypothetical: it happened here, and in
-// ofw-mcp, before this guard existed.
+// leave a real file behind. That happened here, and in ofw-mcp, before this
+// guard existed.
 //
-// Two independent guards, deliberately belt-and-braces:
-//   1. The cache is OFF by default, so the ordinary suite never constructs one.
-//   2. The path is pinned into a temp dir anyway, so a test that turns the cache
-//      ON to exercise it still cannot reach $HOME.
-import { beforeEach, afterAll } from 'vitest';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
-import { tmpdir, homedir } from 'node:os';
+// Belt and braces, from the mcp-utils `/test` kit:
+//   1. The cache is OFF by default and its path is pinned into a temp dir, so a
+//      test that turns it ON still cannot reach $HOME.
+//   2. The home tripwire asserts the OUTCOME: a client handed an injected env
+//      bypasses every process.env guard and falls back to os.homedir(), which
+//      no variable can redirect (that is how schoolpass-mcp wrote under $HOME).
+//      A leaked dir the suite created is removed before the suite fails, so the
+//      next run does not fail on this one's debris.
 import { join } from 'node:path';
+import { installHomeLeakGuard, isolateStateDir } from '@chrischall/mcp-utils/test';
 
-const CACHE_DIR = mkdtempSync(join(tmpdir(), 'canvas-test-cache-'));
-
-beforeEach(() => {
-  process.env.CANVAS_SESSION_CACHE = 'false';
-  process.env.CANVAS_SESSION_FILE = join(CACHE_DIR, 'session.json');
+const { realHome } = isolateStateDir({
+  prefix: 'canvas-test-cache-',
+  env: { CANVAS_SESSION_CACHE: 'false', CANVAS_SESSION_FILE: (dir) => join(dir, 'session.json') },
 });
-
-afterAll(() => {
-  rmSync(CACHE_DIR, { recursive: true, force: true });
-
-  // The tripwire, and why the guards above are not enough on their own: both
-  // work through process.env, and a client that reads an INJECTED env bypasses
-  // them completely — the path resolver then falls back to os.homedir(), which
-  // no environment variable can redirect. Fixing exactly that plumbing in
-  // schoolpass-mcp is what created a real file under $HOME.
-  //
-  // So assert the outcome rather than the mechanism.
-  const leaked = join(homedir(), '.canvas-parent-mcp');
-  if (existsSync(leaked)) {
-    // Remove it BEFORE throwing. Detecting the leak and leaving it behind
-    // pollutes the developer's home directory with the very file the guard
-    // exists to prevent — and the next run would then fail on the debris of
-    // the last one rather than on anything it did itself.
-    rmSync(leaked, { recursive: true, force: true });
-    throw new Error(
-      `A test wrote to ${leaked}. The suite must never touch the real home ` +
-        'directory — inject CANVAS_SESSION_CACHE=false (or a temp CANVAS_SESSION_FILE) ' +
-        'into the env that test hands the client.',
-    );
-  }
-});
+installHomeLeakGuard({ home: realHome, stateDirs: ['.canvas-parent-mcp'], removeCreated: true });

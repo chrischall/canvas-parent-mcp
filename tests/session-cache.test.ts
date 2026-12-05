@@ -3,11 +3,7 @@ import { mkdtempSync, rmSync, readFileSync, writeFileSync, statSync, existsSync 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import {
-  sessionCachePath,
-  createSessionCache,
-  reportCacheWriteFailure,
-} from '../src/session-cache.js';
+import { createSessionCache, onCacheWriteFailure } from '../src/session-cache.js';
 import type { OAuthAccount, SessionAccount, TokenAccount } from '../src/config.js';
 
 let dir: string;
@@ -48,23 +44,22 @@ const envFor = (d: string, over: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv =>
 const record = () => ({ session: { headers: { Cookie: 'sid=abc' } }, sessionAt: Date.now() });
 const cacheFile = (d: string): string => join(d, '.canvas-parent-mcp', 'session.json');
 
-describe('sessionCachePath', () => {
+describe('where the cache lives', () => {
   it('prefers MCP_DATA_DIR, the variable mcp-host injects', () => {
-    expect(sessionCachePath({ MCP_DATA_DIR: '/data' })).toBe(
-      '/data/.canvas-parent-mcp/session.json',
-    );
+    createSessionCache(sessionAcct(), { env: envFor(dir) })!.save(record());
+    expect(existsSync(cacheFile(dir))).toBe(true);
   });
 
   it('honours an explicit CANVAS_SESSION_FILE', () => {
-    expect(sessionCachePath({ CANVAS_SESSION_FILE: '/tmp/x.json', MCP_DATA_DIR: '/data' })).toBe(
-      '/tmp/x.json',
-    );
+    const file = join(dir, 'x.json');
+    createSessionCache(sessionAcct(), { env: envFor(dir, { CANVAS_SESSION_FILE: file }) })!.save(record());
+    expect(existsSync(file)).toBe(true);
+    expect(existsSync(cacheFile(dir))).toBe(false);
   });
 
   it('ignores a sentinel override rather than making a relative ./null', () => {
-    expect(sessionCachePath({ CANVAS_SESSION_FILE: 'null', HOME: '/home/u' })).toBe(
-      '/home/u/.canvas-parent-mcp/session.json',
-    );
+    createSessionCache(sessionAcct(), { env: on({ CANVAS_SESSION_FILE: 'null', HOME: dir }) })!.save(record());
+    expect(existsSync(cacheFile(dir))).toBe(true);
   });
 });
 
@@ -186,7 +181,7 @@ describe('stored-record shape guard', () => {
   });
 });
 
-describe('reportCacheWriteFailure', () => {
+describe('onCacheWriteFailure', () => {
   it.each([
     ['an Error', new Error('EROFS'), 'EROFS'],
     ['a non-Error', 'disk gone', 'disk gone'],
@@ -194,7 +189,7 @@ describe('reportCacheWriteFailure', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {});
     const out = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
-      reportCacheWriteFailure(thrown);
+      onCacheWriteFailure(thrown);
       expect(err).toHaveBeenCalledWith(expect.stringContaining(expected as string));
       // stdout is the JSON-RPC channel; a stray write there corrupts the stream.
       expect(out).not.toHaveBeenCalled();

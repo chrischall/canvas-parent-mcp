@@ -1,5 +1,6 @@
 {
-  "dxt_version": "0.1",
+  "$schema": "https://raw.githubusercontent.com/anthropics/dxt/main/dist/mcpb-manifest.schema.json",
+  "manifest_version": "0.3",
   "name": "canvas-parent-mcp",
   "version": "2.3.0",
   "description": "Canvas LMS (Instructure) MCP — student/observer read access with optional file download. Auth via ContextMint Bridge browser extension, token, OAuth, or username/password.",
@@ -31,6 +32,16 @@
         "FETCHPROXY_WS_HOST": "${user_config.fetchproxy_ws_host}",
         "FETCHPROXY_IDENTITY_DIR": "${user_config.fetchproxy_identity_dir}"
       }
+    }
+  },
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=22.5.0"
     }
   },
   "user_config": {

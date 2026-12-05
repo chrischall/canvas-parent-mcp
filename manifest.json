@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/anthropics/dxt/main/dist/mcpb-manifest.schema.json",
   "manifest_version": "0.3",
   "name": "canvas-parent-mcp",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "description": "Canvas LMS (Instructure) MCP — student/observer read access with optional file download. Auth via ContextMint Bridge browser extension, token, OAuth, or username/password.",
   "author": {
     "name": "Claude Code (AI)"

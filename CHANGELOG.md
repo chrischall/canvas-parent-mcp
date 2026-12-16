@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.3.1](https://github.com/chrischall/canvas-parent-mcp/compare/v2.3.0...v2.3.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* adopt mcp-utils 3.13 shared kit (brief view, mint hints, bridge port) ([#292](https://github.com/chrischall/canvas-parent-mcp/issues/292)) ([243a23c](https://github.com/chrischall/canvas-parent-mcp/commit/243a23cc9f684815e219ea4855d9c5a45d766b86))
+* **announcements:** answer a brief, date-ranged read without course codes ([#295](https://github.com/chrischall/canvas-parent-mcp/issues/295)) ([80a3528](https://github.com/chrischall/canvas-parent-mcp/commit/80a35280033305cd31b565950784264f5e8d721f))
+* **deps:** bump cross-spawn from 7.0.6 to 7.1.2 in the security group across 1 directory ([#291](https://github.com/chrischall/canvas-parent-mcp/issues/291)) ([def959d](https://github.com/chrischall/canvas-parent-mcp/commit/def959dba892e03f9d813dc1c07fc1cfe09b8b56))
+* **deps:** bump the production-dependencies group with 4 updates ([5ece3ef](https://github.com/chrischall/canvas-parent-mcp/commit/5ece3ef2e06b0c5c2329a2e7065c81088c9021b1))
+* **deps:** bump the production-dependencies group with 4 updates ([#285](https://github.com/chrischall/canvas-parent-mcp/issues/285)) ([4310cc9](https://github.com/chrischall/canvas-parent-mcp/commit/4310cc99227722b63e363d44e69615285e330479))
+
 ## [2.3.0](https://github.com/chrischall/canvas-parent-mcp/compare/v2.2.3...v2.3.0) (2026-11-11)
 
 

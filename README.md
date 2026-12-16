@@ -29,11 +29,13 @@ Mirrors the read-only parent-portal scope of sibling [`infinitecampus-mcp`](http
 
 Tools that the harness will gate as write/IO operations: `canvas_download_file`.
 
-### Planner: child names and a brief view
+### Planner and announcements: child names and a brief view
 
 `canvas_list_planner_items` takes a child by name. At start the server lists your observees once (bounded to 5 s) and publishes their display names as the `observeeId` enum; the tool accepts either a name (any case) or a Canvas user id (`self`, a numeric id, or a `sis_user_id:`-style reference — including a child linked after the server started), and an unknown name is refused with the list of known ones. If the listing fails or you observe nobody, `observeeId` is published as a plain string and ids pass through as before. Two children with the same display name are listed as `Name (id)`.
 
 `view: "brief"` returns one line per planner item, at most 120 characters (cut as a whole, title first): `title — <YYYY-MM-DD or "no date"> — <submitted|not submitted|missing>`; the date is the item's day in your time zone (`MCP_USER_TZ`, else the machine's). Items with nothing to submit (planner notes, pages, events) carry their kind as the status (`planner note`, `wiki page`, …). Titles are written by teachers, so the lines come back inside the untrusted-data envelope, `{"untrusted_content":true,"note":"…","data":["…"]}`; an empty planner is `data: ["-- none"]`, and a title that itself starts with `-- ` or `\` is escaped with one leading `\` so it never reads as a note. The default (`view: "full"`) is Canvas's payload, unchanged.
+
+`canvas_list_announcements` covers every active course on your account (for an observer, your children's courses) unless `contextCodes` names some, and takes the same `view: "brief"`: `title — <YYYY-MM-DD posted> — <unread|read>` (`posted` when Canvas does not say), in the same envelope. Its default stays `view: "compact"`.
 
 ### Teacher-written text as Markdown
 
@@ -41,7 +43,7 @@ Canvas stores announcements, discussion posts, assignment and calendar descripti
 
 ### Context-group hints
 
-Every tool except `canvas_healthcheck` carries a `_meta.mint` hint for hosts that group tools by context (mcp-host's context groups): `domain: "school"` plus an `intent` — `whats-due` for the planner and missing submissions, `whats-new` for announcements, `whats-on` for the calendar tools, `lookup` for the other reads, `other` for the download. The planner (`whats-due`) and announcements (`whats-new`) are marked `canonical`; the planner also names its subject argument (`observeeId`) and range (`startDate`/`endDate`). Hosts that do not read `_meta` see nothing different.
+Every tool except `canvas_healthcheck` carries a `_meta.mint` hint for hosts that group tools by context (mcp-host's context groups): `domain: "school"` plus an `intent` — `whats-due` for the planner and missing submissions, `whats-new` for announcements, `whats-on` for the calendar tools, `lookup` for the other reads, `other` for the download. The planner (`whats-due`) and announcements (`whats-new`) are marked `canonical`; both name their range (`startDate`/`endDate`), and the planner its subject argument (`observeeId`). Hosts that do not read `_meta` see nothing different.
 
 `canvas_download_file` only fetches `/files/…` URLs on your `CANVAS_BASE_URL` host (https), so your Canvas credential is never sent anywhere else, and it only writes inside a download directory: `CANVAS_OUTPUT_DIR` if set, otherwise `~/Downloads`. A relative `destinationPath` is resolved against that directory. It never writes through a symlink at the destination, and new files are created owner-only (0600).
 

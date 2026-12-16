@@ -110,7 +110,7 @@ Precedence when multiple are set: `CANVAS_TOKEN` > username/password > OAuth > f
 - `canvas_list_planner_items(observeeId?, view?)` — unified to-do feed; `view: "brief"` gives one line per item, `title — <YYYY-MM-DD|no date> — <status>` (the date is the item's day in your time zone), inside the untrusted-data envelope (`data: ["-- none"]` when empty)
 
 ### Communication
-- `canvas_list_announcements(contextCodes, view?)` — course announcements
+- `canvas_list_announcements(contextCodes?, startDate?, endDate?, view?)` — course announcements, across every active course unless `contextCodes` names some; `view: "brief"` gives one line each, `title — <YYYY-MM-DD posted> — <unread|read|posted>`, in the same envelope as the planner's
 - `canvas_list_conversations` — inbox
 - `canvas_get_conversation(id, view?)` — full conversation thread
 - `canvas_list_discussion_topics(courseId, view?)` — course discussion topics

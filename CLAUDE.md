@@ -156,6 +156,15 @@ zone | no date> — <status>`, ≤ 120 chars, in the untrusted-data envelope's
 the only Canvas-specific part. It is not the avatar rung, and the wiring test
 lists it separately.
 
+`canvas_list_announcements` offers `brief` BESIDE the avatar rung (`compact |
+full | brief`, `viewArg({ html: true, brief: true })`), status `unread`/`read`,
+since it is the canonical `whats-new` read. `contextCodes` is optional for the
+same reason: a host fills only `view` and the range, so without codes it reads
+the signed-in user's own active courses (an observer is enrolled in their
+students'). `tests/tool-contract.test.ts` holds every canonical read to being
+answerable that way. Its bare `endDate` is NOT rewritten as the planner's is:
+Canvas reads it as the end of that day on this endpoint.
+
 ### Context-group hints (`_meta.mint`)
 
 Every tool's `registerTool` config carries `_meta: schoolMeta(intent, …)`

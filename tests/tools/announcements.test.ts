@@ -108,6 +108,15 @@ describe('view: brief', () => {
     ]);
   });
 
+  it('still answers the other announcements when one row is not an object', async () => {
+    const { handlers } = setup([null, { title: 'Lab moved', posted_at: '2026-11-05T15:00:00Z', read_state: 'read' }], [{ id: 1 }]);
+    const result = await handlers.get('canvas_list_announcements')!({ view: 'brief' });
+    expect(JSON.parse(result.content[0].text).data).toEqual([
+      '(untitled) — no date — posted',
+      'Lab moved — 2026-11-05 — read',
+    ]);
+  });
+
   it('answers no announcements with exactly the "-- none" note', async () => {
     const { handlers } = setup([], [{ id: 1 }]);
     const result = await handlers.get('canvas_list_announcements')!({ view: 'brief' });

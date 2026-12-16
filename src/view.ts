@@ -1,4 +1,4 @@
-import { createViewKit, stripMediaUrls } from '@chrischall/mcp-utils';
+import { briefViewParam, createViewKit, stripMediaUrls } from '@chrischall/mcp-utils';
 import { attr, decodeEntities, htmlToMarkdown, type HtmlReadOptions, type RichElement } from '@chrischall/mcp-utils/rich';
 import type { CallToolResult } from '@modelcontextprotocol/server';
 
@@ -39,16 +39,23 @@ const HTML_NOTE =
   'lock_explanation, long_description) comes back as Markdown: lists, tables, emphasis and links kept, styling ' +
   'and hidden text dropped, images as [alt text]. "full" keeps the HTML.';
 
-/** What a read's `view` does beyond avatars: `html` when its payload carries Canvas rich-content HTML. */
+/**
+ * What a read's `view` does beyond avatars: `html` when its payload carries
+ * Canvas rich-content HTML, `brief` when the tool also answers one line per
+ * item (the tool builds those lines itself, before `viewResponse`).
+ */
 export interface ViewOptions {
   html?: boolean;
+  brief?: boolean;
 }
 
 const kit = createViewKit(CV_VIEWS, { note: NOTE, label: 'canvas-parent-mcp' });
 
 /** The `view` parameter the read tools take. */
-export const viewArg = (opts: ViewOptions = {}): ReturnType<typeof kit.viewArg> =>
-  kit.viewArg(opts.html === true ? NOTE + HTML_NOTE : NOTE);
+export const viewArg = (opts: ViewOptions = {}): ReturnType<typeof kit.viewArg> => {
+  const note = opts.html === true ? NOTE + HTML_NOTE : NOTE;
+  return opts.brief === true ? briefViewParam(CV_VIEWS, note) : kit.viewArg(note);
+};
 
 /**
  * The keys Canvas stores rich-content-editor HTML under, at any depth: an

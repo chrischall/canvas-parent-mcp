@@ -104,14 +104,29 @@ describe('_meta.mint context-group hints', () => {
     });
   });
 
-  it('gives announcements their aliases', async () => {
+  it('gives announcements their range and aliases', async () => {
     const tool = (await served()).find((t) => t.name === 'canvas_list_announcements');
     expect(tool?._meta?.mint).toEqual({
       domain: 'school',
       intent: 'whats-new',
       canonical: true,
+      when: { start: 'startDate', end: 'endDate' },
       aliases: ['teacher', 'announcements', 'news'],
     });
+  });
+
+  // A host calls a canonical read with only `view: "brief"`, the `when` range
+  // and the `subject` label, so anything else required makes every call fail.
+  it('keeps every canonical read answerable from its hints alone', async () => {
+    const canonical = (await served()).filter((t) => (t._meta?.mint as { canonical?: boolean } | undefined)?.canonical);
+    expect(canonical).toHaveLength(2);
+    for (const tool of canonical) {
+      const hint = tool._meta!.mint as { subject?: string; when?: { start: string; end: string } };
+      const schema = tool.inputSchema as { properties: Record<string, { enum?: string[] }>; required?: string[] };
+      expect(schema.properties.view.enum, tool.name).toContain('brief');
+      const filled = ['view', hint.subject, hint.when?.start, hint.when?.end];
+      expect((schema.required ?? []).filter((r) => !filled.includes(r)), tool.name).toEqual([]);
+    }
   });
 
   it('leaves the mcp-utils healthcheck un-hinted (a hint-less tool joins no group)', async () => {

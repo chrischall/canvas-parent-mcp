@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.2](https://github.com/chrischall/canvas-parent-mcp/compare/v2.3.1...v2.3.2) (2026-12-21)
+
+
+### Bug Fixes
+
+* **client:** back off when Canvas reports a rate limit ([#299](https://github.com/chrischall/canvas-parent-mcp/issues/299)) ([fac31a9](https://github.com/chrischall/canvas-parent-mcp/commit/fac31a9431450c1682cb129e928da725620fd4cf))
+* **deps:** bump the production-dependencies group with 2 updates ([#297](https://github.com/chrischall/canvas-parent-mcp/issues/297)) ([8c8a93c](https://github.com/chrischall/canvas-parent-mcp/commit/8c8a93ccf6a05c5c5577fa453f92bbd24637eb2b))
+
 ## [2.3.1](https://github.com/chrischall/canvas-parent-mcp/compare/v2.3.0...v2.3.1) (2026-12-16)
 
 

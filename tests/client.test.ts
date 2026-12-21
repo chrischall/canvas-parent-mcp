@@ -960,10 +960,21 @@ describe('CanvasClient — timeouts, cancellation and streamed downloads (fleet-
 
   it("aborts the Canvas fetch when the tool call is cancelled", async () => {
     const call = new AbortController();
-    call.abort(new Error('cancelled'));
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonRes({}));
+    // Cancelled while the fetch is in flight: the fetch's own signal follows.
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async () => {
+      call.abort(new Error('cancelled'));
+      return jsonRes({});
+    });
     await withCallSignal(call.signal, () => new CanvasClient(tokenAccount).request('/x'));
     expect((fetchMock.mock.calls[0][1] as RequestInit).signal!.aborted).toBe(true);
+  });
+
+  it('never starts a Canvas fetch for a tool call already cancelled', async () => {
+    const call = new AbortController();
+    call.abort(new Error('cancelled'));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonRes({}));
+    await expect(withCallSignal(call.signal, () => new CanvasClient(tokenAccount).request('/x'))).rejects.toThrow('cancelled');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('gives the OAuth token exchange a timeout signal too', async () => {

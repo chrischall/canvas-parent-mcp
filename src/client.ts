@@ -4,8 +4,9 @@ import { createSessionCache, onCacheWriteFailure } from './session-cache.js';
 import { dirname, isAbsolute, join, resolve } from 'path';
 import { homedir } from 'os';
 import {
-  assertNotEdgeBlocked, assertPathWithinRoots, createOAuth2Refresher, EdgeBlockedError, expandPath, parseContentDispositionFilename,
-  parseLinkHeader, readEnvVar,
+  assertNotEdgeBlocked, assertPathWithinRoots, cancellableSleep, createOAuth2Refresher, createThrottle, EdgeBlockedError,
+  expandPath, parseContentDispositionFilename, parseLinkHeader, parseRetryAfterMs, RateLimitedError, readEnvVar,
+  type Throttle,
 } from '@chrischall/mcp-utils';
 import { CookieSessionManager } from '@chrischall/mcp-utils/session';
 import { BLOB_MAX_OBJECT_BYTES } from '@chrischall/mcp-utils/export';
@@ -35,6 +36,20 @@ export interface PaginatedOpts extends RequestOpts {
 
 const DEFAULT_PER_PAGE = 100;
 const DEFAULT_MAX_PAGES = 50;
+
+/**
+ * Light pacing between request starts. Canvas meters each token with a leaky
+ * bucket (`X-Rate-Limit-Remaining`) and charges parallel requests extra, so a
+ * burst of reads (a paginated list, several tools at once) is spaced rather
+ * than fired together.
+ */
+export const DEFAULT_MIN_INTERVAL_MS = 250;
+/** Retries after Canvas says the bucket is empty. Bounded so a call still finishes promptly. */
+export const MAX_RATE_LIMIT_RETRIES = 2;
+/** Longest single wait before a retry, whatever `Retry-After` asks for. */
+export const MAX_RATE_LIMIT_WAIT_MS = 5_000;
+/** Wait before retry N (1-based) is N times this when Canvas sends no `Retry-After`. */
+const RATE_LIMIT_BACKOFF_MS = 1_000;
 
 /**
  * A download's whole-transfer ceiling. Longer than the 30s API timeout because
@@ -81,6 +96,9 @@ export class CanvasClient {
   private auth: CookieSessionManager<CanvasAuth>;
   /** Lazily-built shared refresh_token exchanger (oauth mode only). */
   private oauthRefresh: ReturnType<typeof createOAuth2Refresher> | null = null;
+  /** Spaces every outbound request start (retries and 401 replays included). */
+  private throttle: Throttle;
+  private sleep: (ms: number) => Promise<void>;
 
   /**
    * `refreshSession` is the fetchproxy escape hatch: when set, it REPLACES
@@ -101,8 +119,14 @@ export class CanvasClient {
       outputDir?: string;
       /** Largest download accepted (default {@link MAX_DOWNLOAD_BYTES}). */
       maxDownloadBytes?: number;
+      /** Minimum spacing between request starts (default {@link DEFAULT_MIN_INTERVAL_MS}). */
+      minIntervalMs?: number;
+      /** Wait used between rate-limit retries — injectable for tests. */
+      sleep?: (ms: number) => Promise<void>;
     } = {},
   ) {
+    this.throttle = createThrottle({ minIntervalMs: opts.minIntervalMs ?? DEFAULT_MIN_INTERVAL_MS });
+    this.sleep = (ms) => cancellableSleep(ms, opts.sleep);
     this.account = account;
     this.outputDir = opts.outputDir;
     this.maxDownloadBytes = opts.maxDownloadBytes ?? MAX_DOWNLOAD_BYTES;
@@ -313,11 +337,29 @@ export class CanvasClient {
     const accept = opts.responseType === 'text'
       ? 'text/html, text/plain, */*'
       : 'application/json+canvas-string-ids, application/json';
-    const res = await this.authedFetch(url, {
+    const init: RequestInit = {
       method: opts.method ?? 'GET',
       headers: { Accept: accept, ...(opts.headers ?? {}) },
       body: opts.body,
-    });
+    };
+    let res = await this.authedFetch(url, init);
+    // Canvas reports an empty rate-limit bucket as 403 "Rate Limit Exceeded"
+    // (sometimes 429). Wait and retry a bounded number of times; any other
+    // 403 is a real refusal and falls through untouched. Checked before the
+    // edge-block test, which would otherwise read the plain-text 403 as a
+    // refusal page.
+    for (let attempt = 1; await isRateLimited(res); attempt++) {
+      if (attempt > MAX_RATE_LIMIT_RETRIES) {
+        const seconds = Number(res.headers.get('retry-after') ?? Number.NaN);
+        throw new RateLimitedError('Canvas', Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined);
+      }
+      await res.body?.cancel();
+      await this.sleep(parseRetryAfterMs(res.headers.get('retry-after'), {
+        defaultMs: RATE_LIMIT_BACKOFF_MS * attempt,
+        capMs: MAX_RATE_LIMIT_WAIT_MS,
+      }));
+      res = await this.authedFetch(url, init);
+    }
 
     // A CDN/WAF refusal page is not Canvas judging the credential: say so
     // before the status mapping below calls a 401 an expired token (or a 503
@@ -344,12 +386,14 @@ export class CanvasClient {
   private async authedFetch(url: string, init: RequestInit, timeoutMs?: number): Promise<Response> {
     this.proactivelyExpire();
     return this.auth.withSession(async (state) =>
-      fetch(url, {
-        ...init,
-        headers: { ...state.headers, ...(init.headers as Record<string, string> | undefined) },
-        // Fresh per attempt, so a 401 replay gets its own full timeout.
-        signal: requestSignal(timeoutMs),
-      }),
+      this.throttle(() =>
+        fetch(url, {
+          ...init,
+          headers: { ...state.headers, ...(init.headers as Record<string, string> | undefined) },
+          // Fresh per attempt, so a 401 replay gets its own full timeout.
+          signal: requestSignal(timeoutMs),
+        }),
+      ),
     );
   }
 
@@ -491,6 +535,21 @@ async function throwIfEdgeBlocked(res: Response, method: string, path: string): 
     try { body = await res.clone().text(); } catch { /* unreadable: judge on headers alone */ }
   }
   assertNotEdgeBlocked({ status: res.status, body, headers: res.headers }, { service: 'Canvas', method, path: redactPath(path) });
+}
+
+/**
+ * Whether a response is Canvas saying the rate-limit bucket is empty: a 429,
+ * or a 403 whose body reads "Rate Limit Exceeded" or whose
+ * `X-Rate-Limit-Remaining` is at or below zero. Canvas sends that header on
+ * every response, so an ordinary 403 (a permission refusal) carries a positive
+ * value and is not matched.
+ */
+async function isRateLimited(res: Response): Promise<boolean> {
+  if (res.status === 429) return true;
+  if (res.status !== 403) return false;
+  const remaining = Number.parseFloat(res.headers.get('x-rate-limit-remaining') ?? '');
+  if (Number.isFinite(remaining) && remaining <= 0) return true;
+  return /rate limit exceeded/i.test(await res.clone().text());
 }
 
 /** A request target without its query string (a pagination URL can carry ids/cursors, a file URL its verifier). */

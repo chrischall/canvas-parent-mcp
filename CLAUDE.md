@@ -227,6 +227,15 @@ server.json                      # MCP registry manifest
 skills/canvas-parent/SKILL.md    # User-facing skill (when/how to invoke tools) — plugin-discovered via "./skills/"
 ```
 
+## SKILL.md generated sections
+
+`npm run skills:check` (run in CI) boots `dist/bundle.js` to read `tools/list`, and an
+unconfigured server registers only `canvas_healthcheck`, while `src/index.ts` also loads a
+local `.env`. So the script pins a fixed, offline config (`CANVAS_BASE_URL=https://skills.invalid`,
+`CANVAS_TOKEN=skills-check`): all tools register, and the observee lookup fails at once. Regenerate the
+same way, never from a configured checkout:
+`CANVAS_BASE_URL=https://skills.invalid CANVAS_TOKEN=skills-check npx mcp-utils-skill-sections --write`.
+
 ## Publishing and versioning
 
 The server.json description limit, the files that carry the version, and "don't hand-bump versions" are fleet rules: see `docs/fleet-conventions.md` in [`chrischall/workflows`](https://github.com/chrischall/workflows). The one repo-specific version file is `src/index.ts` (the `runMcp` `version`, marked `// x-release-please-version`); `tests/version-sync.test.ts` checks them all.

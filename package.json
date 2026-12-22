@@ -45,7 +45,7 @@
     "test:coverage": "npm run typecheck && vitest run --coverage",
     "test:watch": "vitest",
     "typecheck": "tsc -p tsconfig.test.json",
-    "skills:check": "mcp-utils-skill-sections --check"
+    "skills:check": "CANVAS_BASE_URL=https://skills.invalid CANVAS_TOKEN=skills-check mcp-utils-skill-sections --check"
   },
   "dependencies": {
     "@chrischall/mcp-utils": "^3.13.0",

@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.3.3](https://github.com/chrischall/canvas-parent-mcp/compare/v2.3.2...v2.3.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.1 ([#305](https://github.com/chrischall/canvas-parent-mcp/issues/305)) ([d79362c](https://github.com/chrischall/canvas-parent-mcp/commit/d79362ce42518e29f2c7df95b02eff4fafefa2e3))
+
+
+### Documentation
+
+* **readme:** say the ContextMint Bridge store listings aren't public yet ([#304](https://github.com/chrischall/canvas-parent-mcp/issues/304)) ([22eb298](https://github.com/chrischall/canvas-parent-mcp/commit/22eb29854ebdb0da47723592f39e1405e3307ac7))
+* **skills:** regenerate the context-groups and setup section(s) of SKILL.md ([#300](https://github.com/chrischall/canvas-parent-mcp/issues/300)) ([5e5f2c4](https://github.com/chrischall/canvas-parent-mcp/commit/5e5f2c4bdf177017678edd12a39555da78ac48cc))
+
 ## [2.3.2](https://github.com/chrischall/canvas-parent-mcp/compare/v2.3.1...v2.3.2) (2026-12-21)
 
 

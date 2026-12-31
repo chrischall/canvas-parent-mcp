@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.4](https://github.com/chrischall/canvas-parent-mcp/compare/v2.3.3...v2.3.4) (2026-12-31)
+
+
+### Bug Fixes
+
+* **deps:** bump @chrischall/mcp-utils to 3.17.2 and fetchproxy to 3.10.1 ([#311](https://github.com/chrischall/canvas-parent-mcp/issues/311)) ([353013c](https://github.com/chrischall/canvas-parent-mcp/commit/353013c830cbb98f035813ad97e5ced25c8a8e3b))
+* **deps:** bump the production-dependencies group with 2 updates ([#306](https://github.com/chrischall/canvas-parent-mcp/issues/306)) ([1d9fb65](https://github.com/chrischall/canvas-parent-mcp/commit/1d9fb654200ead45183a73d136e08bffc6f6a51c))
+
 ## [2.3.3](https://github.com/chrischall/canvas-parent-mcp/compare/v2.3.2...v2.3.3) (2026-12-23)
 
 
